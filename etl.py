@@ -64,6 +64,3 @@ if __name__ == "__main__":
 
 
     leido = pd.read_csv("data/secom_limpio.csv", parse_dates=["Time"])
-    print(leido.shape)
-    print(leido["Time"].dtype)
-    print(len(pd.read_csv("data/columnas_eliminadas.csv")))
