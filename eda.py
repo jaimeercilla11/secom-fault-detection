@@ -26,6 +26,13 @@ def imputar_mediana(df_entrenamiento, df_prueba):
 
     return df_entrenamiento_copia, df_prueba_copia
 
+def preparar_xy(df):
+    X = df.drop(columns=["Time", "Pass/Fail"])
+    y = (df["Pass/Fail"] == 1).astype(int)
+    return X, y
+
+
+
 if __name__ == "__main__":
     df = cargar_limpio("data/secom_limpio.csv")
 
@@ -35,13 +42,10 @@ if __name__ == "__main__":
 
     sensores = entrenamiento.columns.drop(["Time", "Pass/Fail"])
 
-    print("--- ANTES DE IMPUTAR ---")
-    print("Huecos en entrenamiento:", entrenamiento[sensores].isna().sum().sum())
-    print("Huecos en prueba:", prueba[sensores].isna().sum().sum())
-
     entrenamiento_imp, prueba_imp = imputar_mediana(entrenamiento, prueba)
 
-    print("\n--- DESPUÉS DE IMPUTAR ---")
-    print("Huecos en entrenamiento:", entrenamiento_imp[sensores].isna().sum().sum())
-    print("Huecos en prueba:", prueba_imp[sensores].isna().sum().sum())
+    X_entrenamiento, y_entrenamiento = preparar_xy(entrenamiento_imp)
+    X_prueba, y_prueba = preparar_xy(prueba_imp)
 
+    print(X_entrenamiento.shape, y_entrenamiento.value_counts())
+    print(X_prueba.shape, y_prueba.value_counts())
