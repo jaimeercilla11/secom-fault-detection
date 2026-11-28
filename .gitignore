@@ -3,3 +3,4 @@ __pycache__/
 .idea/
 .venv/
 preparacion_practicas.pdf
+.env
