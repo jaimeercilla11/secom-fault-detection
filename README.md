@@ -1,96 +1,49 @@
-# Detección de fallos con datos SECOM
+# SECOM: detección de fallos en un proceso de fabricación
 
-Proyecto de prácticas para construir un pipeline de detección de fallos en un
-entorno de fabricación a partir de lecturas de sensores.
+Proyecto personal de ciencia e ingeniería de datos sobre el dataset SECOM (UCI):
+1.567 lotes de fabricación de semiconductores con 590 sensores y una etiqueta de
+paso o fallo. Cubre el ciclo completo: ETL, almacenamiento en PostgreSQL, modelos
+y un dashboard.
 
-El objetivo es predecir si un lote pasará o fallará la prueba final antes de
-que ocurra el fallo, utilizando variables temporales de sensores. Como las
-fallas son poco frecuentes, la exactitud no es una métrica adecuada: el modelo
-se evaluará principalmente con recall, precisión y PR-AUC.
+## Qué hace
+1. **ETL (`etl.py`)**: lectura del CSV, corrección de fechas, eliminación de
+   144 columnas inútiles (116 constantes y 28 con más del 50 % de valores
+   perdidos) y registro de lo eliminado.
+2. **Exploración (`eda.py`)**: fallos por mes, separación por fecha
+   (entrenamiento hasta septiembre, prueba en octubre) e imputación con la
+   mediana calculada solo con el entrenamiento.
+3. **Modelos (`modelos.py`)**: random forest como referencia, con evaluación
+   por PR-AUC, precisión y recall.
+4. **Base de datos (`db.py`, `docker-compose.yml`)**: PostgreSQL en Docker con
+   una tabla cruda (`secom_raw`) y otra limpia (`secom_clean`).
+5. **Dashboard (`dashboard.py`)**: indicadores y fallos por mes con Streamlit.
 
-## Datos
 
-Se utiliza el conjunto de datos **SECOM** de UCI:
+## Hallazgos
+- **Fechas corruptas en la copia de Kaggle:** las fechas con día de 1 a 12
+  tenían el día y el mes intercambiados (446 filas fuera de julio-octubre).
+  Se detectó porque el orden temporal no era creciente y se corrigió.
+- **Deriva del proceso:** el porcentaje de fallos pasa del 22 % en julio al
+  3 % en septiembre.
+- **Resultado de los modelos:** no superan al azar de forma clara.
 
-- 1.567 muestras.
-- 591 variables de sensores.
-- Una marca temporal.
-- Una etiqueta `Pass/Fail`:
-  - `-1`: lote correcto.
-  - `1`: fallo.
+| Modelo | PR-AUC entrenamiento | PR-AUC prueba |
+| --- | --- | --- |
+| Azar (proporción de fallos) | | 0,061 |
+| Random forest, 446 variables | 1,00 | 0,0715 |
+| Random forest, 30 variables, profundidad 5 | 0,84 | 0,0693 |
 
-Las clases están desbalanceadas: únicamente alrededor del 6 % de las muestras
-pertenece a la clase de fallos.
+Con solo 22 fallos en la prueba y el proceso cambiando en el tiempo, los
+modelos de árboles sobreajustan y no generalizan al último mes.
 
-El archivo original se conserva sin modificar en `data/uci-secom.csv`.
+## Cómo ejecutarlo
+1. Descarga SECOM (por ejemplo de UCI) y guárdalo en `data/uci-secom.csv`.
+2. `pip install -r requirements.txt`
+3. Crea un `.env` con `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB`.
+4. `docker compose up -d`
+5. Ejecuta `etl.py`, después `db.py` para cargar las tablas.
+6. `python -m streamlit run dashboard.py`
 
-## Estado actual
-
-El proyecto incluye:
-
-- Extracción del CSV original.
-- Corrección de las fechas con formato ambiguo.
-- Eliminación de variables con más del 50 % de valores nulos.
-- Eliminación de variables con un único valor.
-- Separación temporal entre entrenamiento y prueba.
-- Imputación con la mediana calculada sobre el conjunto de entrenamiento.
-- Exploración inicial de resultados y registros de eliminación.
-
-Pendiente:
-
-- Análisis exploratorio gráfico.
-- Modelo base y modelo avanzado.
-- Evaluación con métricas apropiadas para clases desbalanceadas.
-- Detector de anomalías.
-- Dashboard o reporte.
-
-## Pipeline
-
-1. `etl.py` lee el CSV raw.
-2. Corrige la columna `Time`.
-3. Elimina columnas con demasiados nulos o sin variabilidad.
-4. Guarda `data/secom_limpio.csv`.
-5. Guarda en `data/columnas_eliminadas.csv` el motivo de eliminación de cada
-   columna.
-6. `eda.py` divide los datos por fecha e imputa los valores restantes.
-
-La partición temporal utilizada actualmente es:
-
-- Entrenamiento: antes del 1 de octubre de 2008.
-- Prueba: desde el 1 de octubre de 2008.
-
-La mediana se calcula solo con el conjunto de entrenamiento y se aplica después
-al conjunto de prueba.
-
-## Ejecución
-
-Se requieren Python y pandas.
-
-```bash
-python etl.py
-python eda.py
-```
-
-Desde la raíz del proyecto.
-
-## Métricas previstas
-
-El rendimiento del modelo se evaluará con:
-
-- Recall de la clase de fallo.
-- Precisión.
-- F1-score.
-- PR-AUC.
-- Matriz de confusión.
-
-No se utilizará la exactitud como métrica principal debido al fuerte
-desbalanceo de las clases.
-
-## Próximos pasos
-
-- Crear gráficos temporales y un resumen estadístico de sensores.
-- Entrenar una regresión logística o Random Forest como modelo base.
-- Compararlo con LightGBM o XGBoost.
-- Ajustar el umbral de decisión según los costes de falsos positivos y negativos.
-- Entrenar un detector de anomalías basado en un autoencoder.
-- Publicar los resultados en un dashboard y documentar las limitaciones.
+## Limitaciones y siguientes pasos
+- Probar LightGBM y un autoencoder como detector de anomalías.
+- Validación cruzada temporal para una estimación menos ruidosa.
